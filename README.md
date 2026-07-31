@@ -4,7 +4,7 @@ Sitio estático para una marca de mezcal artesanal: seis páginas, contenido
 editable por el cliente desde un CMS y despliegue automático a un hosting
 compartido. Hecho con **Astro 6**, **Sanity** y **Tailwind v4**.
 
-🔗 **En producción:** [limbomezcal.com](https://limbomezcal.com)
+🔗 **Ver en vivo:** [pre.limbomezcal.com](https://pre.limbomezcal.com)
 
 > Este es el repositorio **de portfolio**: el mismo código, sin los assets ni los
 > textos con licencia del cliente. Ver [Qué no está aquí](#qué-no-está-aquí).
@@ -13,6 +13,18 @@ compartido. Hecho con **Astro 6**, **Sanity** y **Tailwind v4**.
 npm install
 npm run dev     # localhost:4321 — arranca sin configurar nada
 ```
+
+![Home: la banda del lema y el mosaico de variedades](docs/capturas/home.jpg)
+
+<table>
+<tr>
+<td width="50%"><img src="docs/capturas/nosotros.jpg" alt="Página Nosotros, con el bloque de origen sobre terracota y el feed de Instagram"></td>
+<td width="50%"><img src="docs/capturas/mezcales.jpg" alt="Página Nuestros mezcales, con los retratos de los maestros mezcaleros"></td>
+</tr>
+</table>
+
+*Capturas del sitio real. En este repo, las imágenes son placeholders: ver
+[Qué no está aquí](#qué-no-está-aquí).*
 
 ---
 
