@@ -4,7 +4,9 @@ Sitio estático para una marca de mezcal artesanal: seis páginas, contenido
 editable por el cliente desde un CMS y despliegue automático a un hosting
 compartido. Hecho con **Astro 6**, **Sanity** y **Tailwind v4**.
 
-🔗 **Ver en vivo:** [pre.limbomezcal.com](https://pre.limbomezcal.com)
+🔗 **Ver en vivo:** [pre.limbomezcal.com](https://pre.limbomezcal.com) — entorno de
+staging. El dominio definitivo será [limbomezcal.com](https://limbomezcal.com),
+pendiente del paso a producción.
 
 > Este es el repositorio **de portfolio**: el mismo código, sin los assets ni los
 > textos con licencia del cliente. Ver [Qué no está aquí](#qué-no-está-aquí).
@@ -139,6 +141,11 @@ sustituido las partes que no me pertenecen:
 | `projectId`, `appId` y rutas de despliegue | Variables de entorno |
 
 El código —componentes, páginas, esquemas, workflows y scripts— es el mismo.
+
+Los workflows de `.github/workflows/` se incluyen tal cual como referencia, pero
+**GitHub Actions está desactivado en este repositorio**: apuntan a un hosting que
+no es el de aquí y no tienen secrets configurados, así que ejecutarlos no haría
+nada útil.
 
 ## Licencia
 
