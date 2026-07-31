@@ -1,0 +1,182 @@
+---
+// ─── PÁGINA /proceso ─────────────────────────────────────────────────────────
+// "El nacimiento del mezcal" es un collage DESCUADRADO a propósito (ver diseño):
+// 8 pasos + 2 líneas-bisagra colocados sin alineaciones. Lo resolvemos con un
+// array de datos (`bloques`) y un lienzo de posición absoluta SOLO en escritorio
+// (clases min-[800px]:*); en móvil esas posiciones no aplican y todo se apila en orden.
+// `proceso` es la carpeta base de las imágenes, para no repetir la ruta larga.
+
+import Layout from '../layouts/Layout.astro';
+import { sanityClient } from '../lib/sanity';
+// Los textos de respaldo viven en src/data/textos.mjs, compartidos con el script
+// de migración (así el texto original está escrito en un único sitio).
+import { PROCESO } from '../data/textos.mjs';
+
+/*
+  Ilustraciones extraídas del PDF (public/images/proceso), asignadas por
+  contexto contra el diseño de la página 4:
+  094 manos plantando · 096 jimador cosechando · 092 piñas en el horno ·
+  082 tahona con caballo · 090 canoa a mazazos · 088 tinas de fermentación ·
+  086 alambique de cobre · 084 ollas de barro ·
+  078 murciélago · 076 quiote en flor · 080 polilla halcón.
+*/
+const proceso = '/images/proceso';
+
+// ─── Composición "caprichosa" de El nacimiento del mezcal ─────────────────────
+// El diseño es un collage descuadrado: imágenes GRANDES con su número y su texto
+// colocados cada uno por su cuenta, sin alineaciones. Lo modelamos como un LIENZO
+// de posición absoluta SOLO en escritorio (clases min-[800px]:*), midiendo las coordenadas
+// del diseño. En móvil esas posiciones no aplican y cada paso se apila en orden
+// (número · imagen · texto). Por eso cada paso lleva TRES posiciones independientes:
+//   · num   → dónde va el cuadradito del número (min-[800px]:left + min-[800px]:top)
+//   · imgP  → posición y ANCHO de la ilustración (% del lienzo)
+//   · txtP  → posición y ancho del bloque de texto
+// `imgW` = TAMAÑO de la imagen, lo que tú editarás: `w-NN` en móvil + `min-[800px]:w-[NN%]`
+// en escritorio (NN% del ancho del lienzo). `imgP` = solo POSICIÓN (left/top).
+// Las bisagras son frases sueltas. Cómo afinar:
+//   · Imagen más grande/pequeña → cambia su `imgW` (sube/baja el % de min-[800px]:w-[..]).
+//   · Mover imagen/número/texto → cambia el min-[800px]:left-[%] (horizontal) o min-[800px]:top-[px]
+//     (vertical) de imgP / num / txtP.
+//   · Si algo se sale por abajo, sube la altura del lienzo (min-[800px]:h-[..] en la plantilla).
+// Aquí NO hay textos: solo maquetación (imágenes y coordenadas), que a propósito
+// no está en Sanity. El texto de cada bloque se resuelve más abajo.
+const BLOQUES_BASE = [
+  { tipo: 'paso', n: 1, img: 'proceso-094.webp', imgW: 'w-56 min-[800px]:w-[30%]',
+    alt: 'Manos sembrando',
+    num: 'min-[800px]:left-[12%] min-[800px]:top-[159px]', imgP: 'min-[800px]:left-[17%] min-[800px]:top-[14px]', txtP: 'min-[800px]:left-[8%] min-[800px]:top-[225px] min-[800px]:w-[48%]' },
+  { tipo: 'paso', n: 2, img: 'proceso-096.webp', imgW: 'w-52 min-[800px]:w-[33%]',
+    alt: 'Jimador cosechando',
+    num: 'min-[800px]:left-[60%] min-[800px]:top-[200px]', imgP: 'min-[800px]:left-[57%] min-[800px]:top-[70px]', txtP: 'min-[800px]:left-[58%] min-[800px]:top-[300px] min-[800px]:w-[33%]' },
+  { tipo: 'paso', n: 3, img: 'proceso-092.webp', imgW: 'w-72 min-[800px]:w-[35%]',
+    alt: 'Horno cónico',
+    num: 'min-[800px]:left-[15%] min-[800px]:top-[419px]', imgP: 'min-[800px]:left-[16%] min-[800px]:top-[350px]', txtP: 'min-[800px]:left-[53%] min-[800px]:top-[450px] min-[800px]:w-[31%]' },
+  { tipo: 'bisagra',
+    txtP: 'min-[800px]:left-[37%] min-[800px]:top-[548px] min-[800px]:w-[26%]' },
+  { tipo: 'paso', n: 4, img: 'proceso-082.webp', imgW: 'w-64 min-[800px]:w-[38%]',
+    alt: 'Tahona egipcia',
+    num: 'min-[800px]:left-[12%] min-[800px]:top-[720px]', imgP: 'min-[800px]:left-[11%] min-[800px]:top-[563px]', txtP: 'min-[800px]:left-[15%] min-[800px]:top-[836px] min-[800px]:w-[35%]' },
+  { tipo: 'paso', n: 5, img: 'proceso-090.webp', imgW: 'w-48 min-[800px]:w-[27%]',
+    alt: 'Canoa madera',
+    num: 'min-[800px]:left-[68%] min-[800px]:top-[624px]', imgP: 'min-[800px]:left-[59%] min-[800px]:top-[537px]', txtP: 'min-[800px]:left-[58%] min-[800px]:top-[835px] min-[800px]:w-[30%]' },
+  { tipo: 'paso', n: 6, img: 'proceso-088.webp', imgW: 'w-48 min-[800px]:w-[25%]',
+    alt: 'Tinas fermentación',
+    num: 'min-[800px]:left-[12%] min-[800px]:top-[945px]', imgP: 'min-[800px]:left-[17%] min-[800px]:top-[890px]', txtP: 'min-[800px]:left-[46%] min-[800px]:top-[954px] min-[800px]:w-[35%]' },
+  { tipo: 'bisagra',
+    txtP: 'min-[800px]:left-[37%] min-[800px]:top-[1110px] min-[800px]:w-[31%]' },
+  { tipo: 'paso', n: 7, img: 'proceso-086.webp', imgW: 'w-60 min-[800px]:w-[36%]',
+    alt: 'Alambique cobre',
+    num: 'min-[800px]:left-[12%] min-[800px]:top-[1188px]', imgP: 'min-[800px]:left-[13%] min-[800px]:top-[1132px]', txtP: 'min-[800px]:left-[15%] min-[800px]:top-[1396px] min-[800px]:w-[40%]' },
+  { tipo: 'paso', n: 8, img: 'proceso-084.webp', imgW: 'w-60 min-[800px]:w-[32%]',
+    alt: 'Ollas barro',
+    num: 'min-[800px]:left-[59%] min-[800px]:top-[1188px]', imgP: 'min-[800px]:left-[59%] min-[800px]:top-[1132px]', txtP: 'min-[800px]:left-[58%] min-[800px]:top-[1396px] min-[800px]:w-[30%]' },
+];
+
+// ── Textos desde Sanity ───────────────────────────────────────────────────────
+// Singleton con un campo por hueco: paso1…paso8, bisagra1/2 y los dos párrafos
+// de polinizadores. Pedimos el documento entero y vamos cogiendo campo a campo;
+// cada uno cae a su texto local si está vacío o si el documento no existe.
+const doc = await sanityClient.fetch<Record<string, string | undefined>>(
+  `*[_type == "proceso"][0]{ paso1, paso2, paso3, paso4, paso5, paso6, paso7, paso8, bisagra1, bisagra2, polinizador1, polinizador2 }`,
+);
+// texto(campo): el de Sanity si tiene contenido, si no el de respaldo local.
+const texto = (campo: string) => doc?.[campo]?.trim() || PROCESO[campo];
+
+// A cada bloque le toca un campo del documento: los pasos por su número y las
+// dos bisagras por el orden en que aparecen (de ahí el contador `nBisagra`).
+let nBisagra = 0;
+const bloques = BLOQUES_BASE.map((b) => ({
+  ...b,
+  txt: texto(b.tipo === 'paso' ? `paso${b.n}` : `bisagra${++nBisagra}`),
+}));
+
+const polinizador1 = texto('polinizador1');
+const polinizador2 = texto('polinizador2');
+---
+
+<Layout title="Proceso — Limbo Mezcal" noFeed>
+  <section id="nacimiento" class="px-6 pt-14 pb-[60px] sm:pt-16">
+    <h1
+      id="proc-titulo"
+      class="text-center font-display text-2xl font-semibold uppercase tracking-wide-caps text-terracotta sm:text-3xl"
+    >
+      El nacimiento del mezcal
+    </h1>
+
+    {/* Lienzo del collage. Móvil: flex en columna → cada paso es un <article> que
+        apila número·imagen·texto en orden. Escritorio (lg): el <article> pasa a
+        `min-[800px]:contents` (desaparece como caja), así su número, imagen y texto se
+        colocan CADA UNO por separado sobre este lienzo absoluto de altura fija.
+        Las coordenadas (num / imgP / txtP) viven en el frontmatter. */}
+    <div class="relative mx-auto mt-12 flex max-w-6xl flex-col gap-12 min-[800px]:mt-4 min-[800px]:block min-[800px]:h-[1570px]">
+      {bloques.map((b) =>
+        b.tipo === 'bisagra' ? (
+          <p class:list={['text-center text-lg/relaxed font-normal min-[800px]:absolute min-[800px]:text-left', b.txtP]}>
+            {b.txt}
+          </p>
+        ) : (
+          <article id={`proc-paso${b.n}`} class="flex flex-col items-center gap-3 min-[800px]:contents">
+            {/* En MÓVIL este div pone el número y la imagen en la misma fila; en
+                escritorio se disuelve (contents) y cada pieza se posiciona sola. */}
+            <div class="flex items-center gap-4 min-[800px]:contents">
+              {/* Número en cuadradito terracota, como en el diseño. */}
+              <span
+                class:list={[
+                  'inline-flex size-8 shrink-0 items-center justify-center border-2 border-terracotta bg-terracotta font-display text-lg font-semibold text-white min-[800px]:absolute',
+                  b.num,
+                ]}
+                aria-hidden="true"
+              >
+                {b.n}
+              </span>
+              <img
+                src={`${proceso}/${b.img}`}
+                alt={b.alt}
+                class:list={['h-auto', b.imgW, 'min-[800px]:absolute', b.imgP]}
+                loading="lazy"
+              />
+            </div>
+            <p class:list={['text-center text-lg/relaxed font-normal min-[800px]:text-justify min-[800px]:absolute', b.txtP]}>{b.txt}</p>
+          </article>
+        )
+      )}
+    </div>
+  </section>
+
+  <!-- Los polinizadores del agave -->
+  <section id="polinizadores" class="bg-sage">
+    <div class="mx-auto max-w-4xl px-6 pt-6 pb-14 sm:pt-8 sm:pb-16">
+      <h2
+        id="polin-titulo"
+        class="text-center font-display text-xl font-semibold uppercase tracking-wide-caps text-terracotta sm:text-2xl"
+      >
+        Los polinizadores del agave
+      </h2>
+
+      <div id="polin-imgs" class="mt-12 -ml-4 flex items-center justify-start gap-0 sm:ml-0 sm:pl-[16%]">
+        <img
+          src={`${proceso}/proceso-078.webp`}
+          alt="Murciélago con las alas extendidas"
+          class="w-40 -translate-y-6 sm:w-64"
+          loading="lazy"
+        />
+        <img
+          src={`${proceso}/proceso-076.webp`}
+          alt="Quiote de agave en flor"
+          class="h-[10.4rem] w-auto sm:h-[14.4rem]"
+          loading="lazy"
+        />
+        <img
+          src={`${proceso}/proceso-080.webp`}
+          alt="Polilla halcón con las alas abiertas"
+          class="w-28 translate-y-6 -rotate-[30deg] sm:w-36"
+          loading="lazy"
+        />
+      </div>
+
+      <div id="polin-texto" class="mt-12 grid gap-8 sm:grid-cols-2 sm:gap-14">
+        <p class="text-justify text-base/relaxed font-normal sm:text-base/relaxed">{polinizador1}</p>
+        <p class="text-justify text-base/relaxed font-normal sm:text-base/relaxed">{polinizador2}</p>
+      </div>
+    </div>
+  </section>
+</Layout>

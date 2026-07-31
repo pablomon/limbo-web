@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" role="img" aria-label="Limbo Mezcal">
+  <!-- Fondo: tinta de marca (#252422), como la banda oscura del logo. -->
+  <rect width="100" height="100" fill="#252422"/>
+  <!-- La "L" en crema (#FFFCF2), dibujada como un único trazo geométrico bold
+       (no usa fuente: así se ve igual en cualquier navegador y tamaño). -->
+  <path d="M35 22 H51 V62 H70 V78 H35 Z" fill="#FFFCF2"/>
+</svg>

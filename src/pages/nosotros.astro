@@ -1,0 +1,65 @@
+---
+// ─── PÁGINA /nosotros ────────────────────────────────────────────────────────
+// Dos secciones de texto: el bloque de origen (sobre terracota) y la historia
+// (sobre el fondo crema). El contenido vive en Sanity (tipo "nosotros": dos
+// campos de texto enriquecido). Lo pedimos en BUILD y, si Sanity todavía no
+// tiene el documento, caemos al texto local para no quedar vacíos —el mismo
+// patrón de fallback que /convocatoria.
+
+import Layout from '../layouts/Layout.astro';
+import { sanityClient } from '../lib/sanity';
+// toHTML convierte el "Portable Text" de Sanity (párrafos + negritas) en una
+// cadena de HTML que insertamos con set:html. Es la pareja de urlFor para texto.
+import { toHTML, type PortableTextBlock } from '@portabletext/to-html';
+
+// El documento es un singleton: pedimos el primero (y único) que exista.
+const doc = await sanityClient.fetch<{
+  origen?: PortableTextBlock[];
+  historia?: PortableTextBlock[];
+}>(`*[_type == "nosotros"][0]{ origen, historia }`);
+
+// Fallback local: el texto original, por si Sanity aún no tiene contenido.
+// Es HTML directo (mismas etiquetas que generaría toHTML), así el render de
+// abajo es idéntico venga de donde venga.
+// (Repo público: el texto real es del cliente, aquí va relleno con la misma
+// forma —dos párrafos arriba, cuatro abajo— para que el layout se comporte igual.)
+const ORIGEN_FALLBACK = `
+  <p><strong>Nombre de marca</strong>: primer párrafo del bloque de origen, el que
+  va sobre la banda terracota. Dos o tres líneas.</p>
+  <p>Segundo párrafo del bloque de origen, algo más corto que el anterior.</p>`;
+
+const HISTORIA_FALLBACK = `
+  <p>Primer párrafo de la historia: tres o cuatro líneas de texto de relleno con la
+  longitud aproximada del original.</p>
+  <p>Segundo párrafo, algo más corto.</p>
+  <p>Tercer párrafo, dos líneas.</p>
+  <p><strong>Nombre de la fundadora</strong> y el cierre de la sección, tres o
+  cuatro líneas.</p>`;
+
+// Si el campo viene de Sanity y tiene contenido, lo convertimos a HTML; si no,
+// usamos el fallback. (Un array vacío [] cuenta como "sin contenido".)
+const origenHtml = doc?.origen?.length ? toHTML(doc.origen) : ORIGEN_FALLBACK;
+const historiaHtml = doc?.historia?.length ? toHTML(doc.historia) : HISTORIA_FALLBACK;
+---
+
+<Layout title="Nosotros — Limbo Mezcal">
+  <h1 class="sr-only">Nosotros</h1>
+
+  <!-- Bloque destacado de origen. Los párrafos los inserta set:html desde el
+       contenido (Sanity o fallback); space-y-6 los separa, max-w-3xl limita el
+       ancho y las clases de texto las heredan los <p> generados. -->
+  <section id="origen" class="bg-terracotta">
+    <div
+      id="origen-body"
+      class="mx-auto max-w-3xl space-y-6 px-6 py-[25px] text-justify text-xl leading-[1.2em]"
+      set:html={origenHtml}
+    />
+  </section>
+
+  <!-- Historia y filosofía -->
+  <section
+    id="historia"
+    class="mx-auto max-w-3xl space-y-7 px-6 py-[25px] text-justify text-xl leading-[1.2em]"
+    set:html={historiaHtml}
+  />
+</Layout>

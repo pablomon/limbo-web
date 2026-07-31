@@ -1,0 +1,270 @@
+---
+// ─── PÁGINA /convocatoria ────────────────────────────────────────────────────
+// Página de tema oscuro (pasamos `dark` al Layout). Muestra las obras de la
+// convocatoria organizadas en columnas por año; se puede arrastrar la tira
+// horizontalmente y al cargar centra el año actual. Cada obra se amplía al
+// clicarla (mismo patrón de <dialog> que el FotoSlider).
+
+import Layout from '../layouts/Layout.astro';
+import { rotacionPorPosicion } from '../lib/estilos';
+import { sanityClient, urlFor } from '../lib/sanity';
+
+// Cada obra es { src (rejilla, ligera), full (visor ampliado), alt }.
+interface Obra {
+  src: string;
+  full: string;
+  alt: string;
+}
+
+// ── Origen de las obras ───────────────────────────────────────────────────────
+// El cliente sube las obras desde el Studio de Sanity (tipo "obra": imagen + año
+// + artista). Las pedimos en BUILD y las agrupamos por año. Si Sanity todavía no
+// tiene ninguna, caemos a las 57 imágenes locales para no quedar vacíos.
+//
+// urlFor(imagen).width(n) pide a la CDN de Sanity la imagen ya redimensionada y
+// optimizada: pequeña para la rejilla, grande para el visor.
+const docs: { anio: number; artista?: string; imagen: unknown }[] = await sanityClient.fetch(
+  `*[_type == "obra" && defined(imagen)] | order(anio desc, orden asc, _createdAt asc){ anio, artista, imagen }`,
+);
+
+const obras: Record<number, Obra[]> = {};
+if (docs.length) {
+  for (const d of docs) {
+    (obras[d.anio] ??= []).push({
+      src: urlFor(d.imagen).width(500).quality(80).auto('format').url(),
+      full: urlFor(d.imagen).width(1400).quality(85).auto('format').url(),
+      alt: d.artista ? `Obra de ${d.artista} — convocatoria ${d.anio}` : `Obra de la convocatoria ${d.anio}`,
+    });
+  }
+} else {
+  // Fallback local: las 57 imágenes ya optimizadas (src y full = misma ruta).
+  const obrasDe = (year: number, n: number): Obra[] =>
+    Array.from({ length: n }, (_, i) => {
+      const ruta = `/images/convocatoria/${year}-${String(i + 1).padStart(2, '0')}.webp`;
+      return { src: ruta, full: ruta, alt: `Obra ${i + 1} de la convocatoria ${year}` };
+    });
+  Object.assign(obras, {
+    2025: obrasDe(2025, 10),
+    2024: obrasDe(2024, 9),
+    2023: obrasDe(2023, 7),
+    2022: obrasDe(2022, 9),
+    2021: obrasDe(2021, 7),
+    2020: obrasDe(2020, 7),
+    2019: obrasDe(2019, 8),
+  });
+}
+
+// Años de mayor a menor (2026, 2025, …) para pintar las columnas.
+const years = Object.keys(obras)
+  .map(Number)
+  .sort((a, b) => b - a);
+// La rotación al hover se calcula con el helper compartido (ver src/lib/estilos).
+// Combinamos año + índice como "posición", así cada año arranca con otra fase.
+---
+
+<Layout title="Convocatoria — Limbo Mezcal" dark>
+  <section id="bases" class="mx-auto max-w-4xl px-6 pt-10 text-center">
+    <h1 id="conv-titulo" class="text-balance font-display text-[x-large] font-bold uppercase tracking-wide-caps">
+      Es anual. Se lanza en redes en octubre. Pregunta por las bases.
+    </h1>
+    <p id="conv-desc" class="mt-4 text-balance text-sm/relaxed text-cream/80 sm:text-base/relaxed">
+      Tema libre, inspirados en el maguey, el mezcal, el proceso o por todos ellos a la vez. Más
+      que un premio es un trueque, aunque sí hay una remuneración si eres elegido por Tierra
+      Tikuva.
+    </p>
+  </section>
+
+  <!-- Archivo de obras por año: arrastra horizontalmente; arranca por la izquierda
+       con el año más reciente como primera columna -->
+  <section id="obras" class="py-12" aria-label="Obras de la convocatoria por año">
+    <!-- La tira de años: desplazamiento LIBRE (sin scroll-snap). Se arrastra con
+         el ratón y arranca por la izquierda con el año más reciente. -->
+    <div
+      id="anios"
+      class="relative mx-auto flex max-w-[92rem] cursor-grab gap-4 overflow-x-auto px-6 select-none [scrollbar-width:none] data-dragging:cursor-grabbing [&::-webkit-scrollbar]:hidden"
+    >
+      {
+        // Una columna por año. data-year guarda el año en el HTML para que el
+        // script sepa, al medir, a qué año corresponde cada columna.
+        years.map((year) => (
+          <div class="w-44 shrink-0 sm:w-52" data-year={year}>
+            <button
+              type="button"
+              data-year-btn
+              class="mb-5 block w-full text-center font-display text-lg font-bold tracking-wide-caps"
+            >
+              {year}
+            </button>
+            <div class="flex flex-col gap-1.5">
+              {/* Las obras de ESE año. Cada una es un botón que abre el visor. */}
+              {obras[year].map((o, i) => (
+                <button
+                  type="button"
+                  data-obra
+                  style={`--rot:${rotacionPorPosicion(year + i)}deg`}
+                  class="block w-full cursor-zoom-in hover:scale-110 hover:rotate-[var(--rot)] [[data-dragging]_&]:cursor-grabbing [[data-dragging]_&]:!scale-100 [[data-dragging]_&]:!rotate-0"
+                  aria-label={o.alt}
+                >
+                  <img
+                    src={o.src}
+                    data-full={o.full}
+                    alt={o.alt}
+                    class="pointer-events-none w-full"
+                    loading="lazy"
+                    draggable="false"
+                  />
+                </button>
+              ))}
+            </div>
+          </div>
+        ))
+      }
+    </div>
+  </section>
+
+  <!-- Visor de obra ampliada -->
+  <!-- el fondo oscuro y la animación del backdrop los define global.css -->
+  <dialog
+    id="visor"
+    class="m-auto max-h-none max-w-none bg-transparent"
+  >
+    <button
+      type="button"
+      id="visor-cerrar"
+      class="fixed top-4 right-5 z-10 p-2 font-display text-4xl/none text-cream hover:opacity-70"
+      aria-label="Cerrar"
+    >
+      &times;
+    </button>
+    <!-- Tamaño moderado (no a pantalla completa): object-contain mantiene la
+         proporción. Las obras del PDF son de baja resolución (~220px); cuando
+         lleguen los originales se podrá ampliar más. -->
+    <img id="visor-img" src="" alt="" class="h-auto w-[min(1100px,92vw)] max-h-[90vh] object-contain" />
+  </dialog>
+</Layout>
+
+<!-- ── SCRIPT DE CLIENTE ─────────────────────────────────────────────────────── -->
+<script>
+  const strip = document.getElementById('anios')!;
+  // Convertimos la NodeList de columnas en un array de verdad con [...]
+  // para poder usar métodos como find y reduce.
+  const cols = [...strip.querySelectorAll<HTMLElement>('[data-year]')];
+
+  // Desplazamiento (scrollLeft) para que una columna quede pegada al borde
+  // IZQUIERDO, descontando el relleno lateral de la tira (px-6).
+  const padLeft = () => parseFloat(getComputedStyle(strip).paddingLeft || '0');
+  const startOf = (col: HTMLElement) => col.offsetLeft - padLeft();
+
+  // Lleva el año dado al borde izquierdo. Si ese año no existe, usa el más
+  // reciente (el de número mayor).
+  const showYear = (year: number, smooth = false) => {
+    const col =
+      cols.find((c) => Number(c.dataset.year) === year) ??
+      cols.reduce((a, b) => (Number(a.dataset.year) > Number(b.dataset.year) ? a : b));
+    strip.scrollTo({ left: startOf(col), behavior: smooth ? 'smooth' : 'instant' });
+  };
+
+  // Al cargar, arrancamos por la izquierda: el año más reciente queda el primero.
+  strip.scrollLeft = 0;
+
+  // ── Visor de obra ampliada ───────────────────────────────────────────────────
+  const visor = document.getElementById('visor') as HTMLDialogElement;
+  const visorImg = document.getElementById('visor-img') as HTMLImageElement;
+  // En táctil, tras el pointerup que abre el modal, el navegador dispara un click
+  // "fantasma" que cae sobre el <dialog> y lo cerraría al instante (ver el handler
+  // de cierre por clic de fondo). Esta bandera ignora ese click justo tras abrir.
+  let recienAbierto = false;
+  const abrirObra = (btn: HTMLElement) => {
+    const img = btn.querySelector('img') as HTMLImageElement | null;
+    if (!img) return;
+    // Mostramos YA la versión ligera de la rejilla (img.src, ya descargada): así
+    // la persiana revela la obra CORRECTA al instante, no la anterior. Luego, en
+    // segundo plano, descargamos la versión grande (data-full) y la cambiamos
+    // cuando esté lista, para que el visor termine en alta resolución.
+    visorImg.src = img.src;
+    visorImg.alt = img.alt;
+    const full = img.dataset.full;
+    if (full && full !== img.src) {
+      const grande = new Image();
+      grande.onload = () => {
+        if (visor.open) visorImg.src = full; // solo si el visor sigue abierto
+      };
+      grande.src = full;
+    }
+    visor.showModal(); // abre el <dialog> como modal
+    recienAbierto = true;
+    setTimeout(() => (recienAbierto = false), 400);
+  };
+
+  // ── Arrastre + tap (clic) ─────────────────────────────────────────────────────
+  // Con RATÓN capturamos el puntero (setPointerCapture) para que el arrastre sea
+  // fluido aunque muevas rápido. Pero la captura hace que el navegador "retargetee"
+  // el `click` al contenedor, así que NO usamos listeners de click: detectamos el
+  // tap nosotros en pointerup con elementFromPoint. En TÁCTIL dejamos que el
+  // navegador desplace solo y distinguimos tap/scroll por cuánto se movió el dedo.
+  let startX = 0;
+  let startY = 0;
+  let startScroll = 0;
+  let dragged = false;
+  let activeId = -1;
+
+  // Cancelamos el arrastre nativo de imágenes (si no, pelea con nuestro pan).
+  strip.addEventListener('dragstart', (e) => e.preventDefault());
+
+  strip.addEventListener('pointerdown', (e) => {
+    activeId = e.pointerId;
+    startX = e.clientX;
+    startY = e.clientY;
+    startScroll = strip.scrollLeft;
+    dragged = false;
+    if (e.pointerType === 'mouse') {
+      strip.dataset.dragging = ''; // activa la clase CSS data-dragging:* (cursor, zoom off)
+      strip.setPointerCapture(e.pointerId);
+    }
+  });
+
+  // Sólo ratón: movemos la tira respecto al origen del gesto.
+  strip.addEventListener('pointermove', (e) => {
+    if (e.pointerId !== activeId || e.pointerType !== 'mouse') return;
+    const dx = e.clientX - startX;
+    if (Math.abs(dx) > 3) dragged = true; // umbral: 3px ya es arrastre
+    strip.scrollLeft = startScroll - dx;
+  });
+
+  const soltar = (e: PointerEvent) => {
+    if (e.pointerId !== activeId) return;
+    activeId = -1;
+    const raton = e.pointerType === 'mouse';
+    if (raton && strip.hasPointerCapture(e.pointerId)) strip.releasePointerCapture(e.pointerId);
+
+    // En táctil no seguimos el movimiento en pointermove: lo deducimos aquí
+    // comparando inicio y fin (si el dedo se movió, fue scroll, no tap).
+    if (!raton && (Math.abs(e.clientX - startX) > 3 || Math.abs(e.clientY - startY) > 3)) {
+      dragged = true;
+    }
+
+    if (dragged) {
+      // Fue arrastre/scroll: lo dejamos donde esté (sin encaje por columna).
+      if (raton) delete strip.dataset.dragging;
+      return;
+    }
+
+    if (raton) delete strip.dataset.dragging;
+
+    // Fue un TAP: miramos qué hay justo debajo del puntero al soltar.
+    const el = document.elementFromPoint(e.clientX, e.clientY) as HTMLElement | null;
+    const obra = el?.closest('[data-obra]') as HTMLElement | null;
+    const anio = el?.closest('[data-year-btn]')?.closest('[data-year]') as HTMLElement | null;
+    if (obra) abrirObra(obra);
+    else if (anio) showYear(Number(anio.dataset.year), true);
+  };
+  strip.addEventListener('pointerup', soltar);
+  strip.addEventListener('pointercancel', soltar);
+
+  document.getElementById('visor-cerrar')?.addEventListener('click', () => visor.close());
+  // clic en el fondo o sobre la propia imagen cierra el visor
+  visor.addEventListener('click', (e) => {
+    if (recienAbierto) return; // ignora el click "fantasma" táctil tras abrir
+    if (e.target === visor || e.target === visorImg) visor.close();
+  });
+</script>

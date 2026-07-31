@@ -1,0 +1,280 @@
+---
+// ─── PÁGINA /mezcales ────────────────────────────────────────────────────────
+// Página rica en datos: maestros, variedades de agave y sus especificaciones.
+// Igual que la home, declaramos todo como datos en el frontmatter y lo pintamos
+// con .map() en la plantilla. Pasamos `noFeed` al Layout porque aquí el diseño
+// no lleva el feed de Instagram antes del pie.
+
+import Layout from '../layouts/Layout.astro';
+import { sanityClient, parrafosDe } from '../lib/sanity';
+import { MEZCALES } from '../data/textos.mjs';
+
+// Los tres maestros mezcaleros (retrato + nombre).
+interface Maestro {
+  nombre: string;
+  img: string;
+}
+
+const maestros: Maestro[] = [
+  { nombre: 'Luis Núñez', img: '/images/maestros/maestro-1.webp' },
+  { nombre: 'Rey Cruz', img: '/images/maestros/maestro-2.webp' },
+  { nombre: 'Óscar Estrada', img: '/images/maestros/maestro-3.webp' },
+];
+
+/*
+  Dibujos de agave extraídos del PDF, usados en Especificaciones:
+  060 Tobalá · 062 Cenizo · 064 Tepeztate · 066 Espadín · 068 Cuishe.
+*/
+interface Agave {
+  etiqueta: string;
+  pequeno: string;
+  alt: string;
+}
+
+// Aquí guardamos los agaves en un objeto con clave (cenizo, cuishe…) en vez de
+// en un array. Así abajo podemos referirnos a uno concreto por su nombre
+// (agaves.espadin) al construir la lista de especificaciones, en vez de por su
+// posición numérica. `Record<string, Agave>` = objeto de claves texto → Agave.
+const agaves: Record<string, Agave> = {
+  cenizo: {
+    etiqueta: 'Cenizo. Duranguensis',
+    pequeno: '/images/agaves/cenizo.webp',
+    alt: 'Dibujo a tinta de un agave Cenizo, de hojas anchas y dentadas',
+  },
+  cuishe: {
+    etiqueta: 'Cuishe/Madre Cuishe. Karwinski',
+    pequeno: '/images/agaves/cuishe.webp',
+    alt: 'Dibujo a tinta de un agave Cuishe, con roseta de hojas finas sobre un tronco',
+  },
+  espadin: {
+    etiqueta: 'Espadín. Angustifolia',
+    pequeno: '/images/agaves/espadin.webp',
+    alt: 'Dibujo a tinta de un agave Espadín, de hojas largas, rectas y estrechas',
+  },
+  tobala: {
+    etiqueta: 'Tobalá. Potatorum',
+    pequeno: '/images/agaves/tobala.webp',
+    alt: 'Dibujo a tinta de un agave Tobalá, de roseta compacta y hojas anchas',
+  },
+  tepeztate: {
+    etiqueta: 'Tepeztate. Marmorata',
+    pequeno: '/images/agaves/tepeztate.webp',
+    alt: 'Dibujo a tinta de un agave Tepeztate, de hojas largas y retorcidas',
+  },
+};
+
+// ── Descripciones (Sanity, con respaldo local) ────────────────────────────────
+// Cada especificación reúne un agave (reutilizando los de arriba) y su
+// descripción, donde cada elemento de `parrafos` es un párrafo. En la plantilla
+// se pintan separados por un salto y con el "Leer más" recortando a 7 líneas.
+//
+// El documento de Sanity solo trae `clave` (espadin, tobala…) y el texto: el
+// nombre bonito y el dibujo los ponemos aquí, para que el cliente no pueda dejar
+// una ficha sin ilustración. Por eso descartamos las claves que no conocemos.
+const NOMBRES: Record<string, string> = {
+  espadin: 'Espadín',
+  tobala: 'Tobalá',
+  cuishe: 'Cuishe',
+  tepeztate: 'Tepeztate',
+  cenizo: 'Cenizo',
+};
+
+// ficha(): monta una especificación a partir de la clave y sus párrafos, venga
+// el texto de Sanity o del respaldo local. Así el render de abajo es el mismo.
+const ficha = (clave: string, parrafos: string[]) => ({
+  nombre: NOMBRES[clave],
+  agave: agaves[clave],
+  parrafos,
+});
+
+const docsMezcales: { clave: string; descripcion?: Parameters<typeof parrafosDe>[0] }[] =
+  await sanityClient.fetch(
+    `*[_type == "mezcal" && defined(descripcion)] | order(orden asc, _createdAt asc){ clave, descripcion }`,
+  );
+
+const desdeSanity = docsMezcales
+  .filter((d) => NOMBRES[d.clave] && agaves[d.clave])
+  .map((d) => ficha(d.clave, parrafosDe(d.descripcion)))
+  .filter((e) => e.parrafos.length);
+
+// Respaldo: los textos originales del cliente (diseño/Agaves.docx), guardados en
+// src/data/textos.mjs junto con los del resto de páginas.
+const especificaciones = desdeSanity.length
+  ? desdeSanity
+  : MEZCALES.map((m) => ficha(m.clave, m.parrafos));
+---
+
+<Layout title="Nuestros mezcales — Limbo Mezcal" noFeed>
+  <!-- Titular -->
+  <section id="intro" class="mx-auto max-w-4xl px-6 pt-12 text-center sm:pt-16">
+    <h1
+      id="intro-titulo"
+      class="font-display text-2xl font-semibold uppercase tracking-wide-caps text-terracotta sm:text-3xl"
+    >
+      Mezcales artesanales y ancestrales
+    </h1>
+    <p id="intro-subtitulo" class="mt-2 text-lg font-semibold sm:text-xl">
+      Producidos en San Dionisio Ocotlán, Oaxaca y en Yonora el Mezquital, Durango.
+    </p>
+  </section>
+
+  <!-- Maestros mezcaleros -->
+  <section id="maestros" class="mx-auto max-w-4xl px-6 pt-7 pb-14 text-center sm:pt-8 sm:pb-16">
+    <h2 id="maestros-titulo" class="font-body text-lg font-semibold uppercase tracking-wide-caps sm:text-xl">
+      Maestros mezcaleros:
+    </h2>
+    <!-- flex-wrap: si no caben en una fila, saltan a la siguiente (útil en móvil). -->
+    <ul id="maestros-lista" class="mt-10 flex flex-wrap items-start justify-center gap-10 sm:gap-16">
+      {
+        // Un <li> por maestro. El texto alterno (alt) se construye con el nombre.
+        maestros.map((m) => (
+          <li class="flex flex-col items-center gap-4">
+            <img
+              src={m.img}
+              alt={`Retrato dibujado del maestro mezcalero ${m.nombre}`}
+              class="h-[9.6rem] w-auto sm:h-48"
+            />
+            <p class="font-body text-xs font-semibold uppercase tracking-wide-caps sm:text-sm">
+              {m.nombre}
+            </p>
+          </li>
+        ))
+      }
+    </ul>
+  </section>
+
+  <!-- Variedades de agave + mapa -->
+  <section id="agaves">
+    <!-- bloque centrado; la segunda línea se justifica al ancho de la primera.
+         Truco: w-fit hace que el bloque mida lo que su línea más larga (el h2).
+         Para que "Denominación de origen protegida" ocupe EXACTAMENTE ese ancho,
+         partimos la frase en <span> y usamos flex + justify-between, que reparte
+         el espacio sobrante entre las palabras. -->
+    <div id="agaves-header" class="mx-auto w-fit px-6 pb-10 sm:pb-12">
+      <h2
+        id="agaves-titulo"
+        class="font-body text-lg font-[0] uppercase tracking-normal text-terracotta sm:text-xl"
+      >
+        Ofrecemos 5 variedades de agave
+      </h2>
+      <p id="agaves-dop" class="mt-0 flex justify-between text-lg font-bold sm:text-xl">
+        <span>Denominación</span><span>de</span><span>origen</span><span>protegida</span>
+      </p>
+    </div>
+
+    <!-- en móvil el mapa va a sangre, sin padding ni margen -->
+    <div id="agaves-mapa-wrap" class="bg-[#c1c6b4]">
+      <!--
+        Composición exportada del diseño: mapa + agaves etiquetados.
+        <picture> sirve una imagen distinta según el viewport: el navegador
+        usa el primer <source> cuyo media coincide; si ninguno casa, cae al <img>.
+        Aquí el móvil (≤767px) recibe el webp ligero y vertical; el resto, el png de escritorio.
+        El id, alt y las clases viven en el <img> (es el elemento que se renderiza).
+      -->
+      <picture>
+        <source media="(max-width: 767px)" srcset="/images/variedades/mexico-m.webp" />
+        <img
+          id="agaves-mapa"
+          src="/images/variedades/mexico-dkt.webp"
+          alt="Mapa de México con los estados productores de Durango y Oaxaca y las cinco variedades de agave: Cenizo, Cuishe, Espadín, Tobalá y Tepeztate"
+          class="mx-auto w-full max-w-4xl sm:px-6 sm:py-12"
+          loading="lazy"
+        />
+      </picture>
+    </div>
+  </section>
+
+  <!-- Especificaciones -->
+  <section id="especificaciones" class="mx-auto max-w-4xl px-6 py-14 sm:py-16">
+    <h2
+      id="specs-titulo"
+      class="font-display text-3xl font-semibold uppercase tracking-wide-caps text-terracotta text-center"
+    >
+      Especificaciones
+    </h2>
+    <!-- space-y-12 pone separación vertical entre los hijos (entre artículos). -->
+    <div id="specs-lista" class="mt-4 space-y-12">
+      {
+        especificaciones.map((e) => (
+          // grid-cols-[7rem_1fr]: dos columnas, la del dibujo fija a 7rem y la del
+          // texto ocupando el resto (1fr). En móvil (sin prefijo) se apila en una.
+          <article id={`spec-${e.nombre.toLowerCase()}`} class="grid items-start gap-5 sm:grid-cols-[8.4rem_1fr] sm:gap-10">
+            <h3 class="sr-only">{e.nombre}</h3>
+            <img src={e.agave.pequeno} alt={e.agave.alt} class="mx-auto w-[7.2rem] sm:w-full" loading="lazy" />
+            {/* Resaltamos en negrita el nombre del agave dentro de la descripción:
+                split(e.nombre) trocea el texto por cada aparición del nombre, y
+                entre trozo y trozo (i > 0) reinsertamos el nombre dentro de un
+                <strong>. <Fragment> agrupa sin añadir etiqueta extra al HTML. */}
+            <div>
+              <p data-desc class="text-justify text-base/relaxed sm:text-base/snug">
+                {e.parrafos.map((par, pi) => (
+                  <Fragment>
+                    {/* Separación entre párrafos dentro del mismo <p> (un <p> único
+                        para que el line-clamp del "Leer más" funcione). */}
+                    {pi > 0 && (
+                      <Fragment>
+                        <br />
+                        <br />
+                      </Fragment>
+                    )}
+                    {/* Resalta en negrita el nombre del agave donde aparezca, sin
+                        importar mayúsculas/minúsculas (p. ej. "espadín"). El split
+                        con grupo capturador y la flag `i` conserva la grafía real:
+                        los trozos en índice impar son las coincidencias del nombre. */}
+                    {par.split(new RegExp(`(${e.nombre})`, 'i')).map((trozo, i) =>
+                      i % 2 === 1 ? <strong class="font-semibold">{trozo}</strong> : trozo
+                    )}
+                  </Fragment>
+                ))}
+              </p>
+              {/* Botón "Leer más": empieza oculto. El script (abajo) recorta el
+                  texto a 7 líneas y SOLO muestra este botón si de verdad se
+                  desborda; al pulsarlo alterna recortado/completo. */}
+              <button
+                data-leer
+                type="button"
+                aria-expanded="false"
+                class="mt-2 hidden font-display text-xs font-semibold uppercase tracking-wide-caps text-terracotta hover:opacity-70"
+              >
+                Leer más
+              </button>
+            </div>
+          </article>
+        ))
+      }
+    </div>
+  </section>
+</Layout>
+
+{/*
+  Recorte "Leer más" de las descripciones (mejora progresiva): este <script> corre
+  en el NAVEGADOR. Sin él, los textos se ven enteros. Con él, recortamos cada <p> a
+  7 líneas (line-clamp-7) y solo enseñamos su botón si el texto se desborda; las
+  descripciones cortas se quedan completas y sin botón.
+*/}
+<script>
+  // document.fonts.ready: esperamos a que carguen las fuentes para medir bien las
+  // alturas (con la fuente de respaldo el texto ocuparía otras líneas).
+  document.fonts.ready.then(() => {
+    document.querySelectorAll('[data-leer]').forEach((btn) => {
+      // El <p> es el hermano anterior del botón (los comentarios no cuentan).
+      const p = btn.previousElementSibling;
+      if (!p) return;
+      p.classList.add('line-clamp-7');
+      // ¿Hay texto oculto? scrollHeight (alto real) > clientHeight (alto recortado).
+      if (p.scrollHeight > p.clientHeight + 2) {
+        btn.classList.remove('hidden');
+        btn.addEventListener('click', () => {
+          // toggle devuelve true si la clase quedó puesta (recortado) → si es
+          // false, está expandido.
+          const expandido = p.classList.toggle('line-clamp-7') === false;
+          btn.textContent = expandido ? 'Leer menos' : 'Leer más';
+          btn.setAttribute('aria-expanded', String(expandido));
+        });
+      } else {
+        // Cabe entero: quitamos el recorte y dejamos el botón oculto.
+        p.classList.remove('line-clamp-7');
+      }
+    });
+  });
+</script>

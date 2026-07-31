@@ -1,0 +1,152 @@
+/* ─── ESTILOS GLOBALES ─────────────────────────────────────────────────────────
+   Este archivo se importa una vez en el Layout, así que afecta a todo el sitio.
+
+   @import 'tailwindcss' carga Tailwind entero.
+
+   NOTA (repo público): en producción, este sitio usa las tipografías del cliente
+   —NeutraDisp-BoldAlt para titulares y BrownStd para cuerpo—, que son COMERCIALES
+   y con licencia a su nombre, así que no se publican aquí. En su lugar quedan las
+   sustitutas libres que se usaron durante el desarrollo: Josefin Sans y Jost,
+   servidas desde el propio sitio vía @fontsource (nada de CDN externo).
+   Para volver a las reales: instala los .woff2 en public/fonts/ y cambia los
+   @import de abajo por sus @font-face. */
+@import 'tailwindcss';
+
+/* @fontsource empaqueta fuentes libres como dependencias npm: se sirven desde
+   nuestro propio dominio, sin pedirle nada a Google en tiempo de ejecución. */
+@import '@fontsource/josefin-sans/700.css';
+@import '@fontsource/jost/300.css';
+@import '@fontsource/jost/400.css';
+
+/* @custom-variant (Tailwind v4): inventa un prefijo de clase propio ligado a una
+   media query. Aquí `landscape-phone:` = móvil en horizontal, que detectamos por
+   pantalla apaisada Y baja (max-height 500px). El límite de altura es la clave
+   para NO pillar el escritorio, que también es "landscape" pero alto. Se usa
+   como cualquier variante: landscape-phone:pt-4, landscape-phone:h-12… */
+@custom-variant landscape-phone (@media (orientation: landscape) and (max-height: 500px));
+
+/* En el repo privado, aquí había un bloque de @font-face —uno por archivo .woff2,
+   con el `font-weight` real de cada uno (Light=300, Regular=400, BoldAlt≈700) y
+   `font-display: swap`— apuntando a /fonts/, que se sirve desde public/. Ese es
+   el patrón a recuperar cuando se usen las fuentes con licencia. */
+
+/*
+  Tokens de diseño extraídos del PDF de diseño del cliente.
+  - cream      #FFFCF2  fondo general
+  - sage       #C9CDBD  bandas verdes (claim, polinizadores)
+  - terracotta #CD774D  acento (nav activo, bloques nosotros, banda carrusel, mapa)
+  - ink        #252422  texto y fondo de la página Convocatoria
+  Tipografías: en producción NeutraDisp-BoldAlt (titulares) y BrownStd (cuerpo);
+  aquí, sus equivalentes libres Josefin Sans y Jost (ver nota arriba del todo).
+*/
+/* @theme es la novedad de Tailwind v4: aquí defines tu sistema de diseño como
+   variables CSS. Lo potente es que Tailwind GENERA CLASES a partir de ellas:
+   al declarar --color-sage, automáticamente existen bg-sage, text-sage,
+   border-sage… Igual con --font-display → font-display, y --tracking-nav →
+   tracking-nav. Cambiar un color del diseño aquí lo cambia en toda la web. */
+@theme {
+  --color-cream: #fffcf2;
+  --color-sage: #c9cdbd;
+  --color-terracotta: #cd774d;
+  --color-ink: #252422;
+
+  /* Dos familias: "display" para titulares, "body" para texto. Las clases
+     font-display / font-body las usamos por todo el HTML. */
+  --font-display: 'Josefin Sans', 'NeutraDisp', sans-serif;
+  --font-body: 'Jost', 'BrownStd', sans-serif;
+
+  /* Espaciado entre letras (letter-spacing) → clases tracking-nav y
+     tracking-wide-caps. La nav conserva un poco de tracking; los títulos en
+     mayúsculas (wide-caps) van con espaciado NORMAL por decisión de diseño. */
+  --tracking-nav: 0.08em;
+  --tracking-wide-caps: normal;
+}
+
+/* Estilos base del documento: color de fondo, color de texto y tipografía por
+   defecto, leídos de los tokens de @theme con var(). scroll-behavior: smooth
+   hace que los saltos a anclas (#seccion) se animen en vez de teletransportar. */
+html {
+  background-color: var(--color-cream);
+  color: var(--color-ink);
+  font-family: var(--font-body);
+  /* BrownStd se ve mejor en su peso fino (Light/300) como cuerpo por defecto.
+     Donde haga falta el normal, usa la clase font-normal (400). */
+  font-weight: 300;
+  scroll-behavior: smooth;
+}
+
+/* Accesibilidad: si el usuario pidió "reducir movimiento" en su sistema,
+   desactivamos el scroll animado. Repetimos esta cortesía con cada animación. */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
+
+/* ── Animación de los visores <dialog> ───────────────────────────────────────
+   (obras de la convocatoria y fotos de la home): apertura tipo "persiana". La
+   imagen se revela de arriba a abajo en 4 franjas discretas, a juego con el
+   slider a 1 FPS (mismo lenguaje entrecortado, nada de fundidos suaves; 5
+   saltos). Lo
+   definimos UNA vez aquí y lo heredan todos los <dialog>.
+
+   El truco son DOS cosas:
+   · clip-path: inset(0 0 100% 0) recorta el 100% por abajo → solo se ve el
+     borde superior; inset(0 0 0 0) lo muestra entero. Animar entre ambos es la
+     persiana bajando.
+   · La función de tiempo steps(5) hace que esa transición SALTE en 5 fotogramas
+     en vez de interpolar suave: ahí está el efecto "a tirones".
+
+   Animar un <dialog> tiene truco porque pasa de display:none a visible:
+   · @starting-style define el estado DESDE el que arranca la animación de
+     entrada (sin él, el navegador no animaría la aparición).
+   · transition de `display` y `overlay` con `allow-discrete` permite animar
+     la salida antes de que el elemento desaparezca del todo. */
+@media (prefers-reduced-motion: no-preference) {
+  dialog {
+    /* estado cerrado: recortado por abajo → solo asoma el borde de arriba */
+    clip-path: inset(0 0 100% 0);
+    transition:
+      clip-path 0.3s steps(5),
+      overlay 0.3s ease allow-discrete,
+      display 0.3s ease allow-discrete;
+  }
+
+  dialog[open] {
+    /* estado abierto: sin recorte → imagen entera */
+    clip-path: inset(0 0 0 0);
+  }
+
+  @starting-style {
+    dialog[open] {
+      clip-path: inset(0 0 100% 0);
+    }
+  }
+
+  dialog::backdrop {
+    /* el fondo oscuro entra en 5 saltos, igual que la persiana, para que ambos
+       compartan el mismo ritmo entrecortado */
+    background-color: transparent;
+    transition:
+      background-color 0.3s steps(5),
+      overlay 0.3s ease allow-discrete,
+      display 0.3s ease allow-discrete;
+  }
+
+  dialog[open]::backdrop {
+    background-color: --alpha(var(--color-ink) / 90%);
+  }
+
+  @starting-style {
+    dialog[open]::backdrop {
+      background-color: transparent;
+    }
+  }
+}
+
+/* fondo del visor cuando las animaciones están desactivadas */
+@media (prefers-reduced-motion: reduce) {
+  dialog::backdrop {
+    background-color: --alpha(var(--color-ink) / 90%);
+  }
+}

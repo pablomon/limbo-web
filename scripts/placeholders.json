@@ -1,0 +1,474 @@
+{
+ "images/agaves/cenizo.webp": [
+  1488,
+  1091
+ ],
+ "images/agaves/cuishe.webp": [
+  1091,
+  1488
+ ],
+ "images/agaves/espadin.webp": [
+  1488,
+  1091
+ ],
+ "images/agaves/tepeztate.webp": [
+  1488,
+  1091
+ ],
+ "images/agaves/tobala.webp": [
+  1488,
+  1091
+ ],
+ "images/convocatoria/2019-01.webp": [
+  1400,
+  1258
+ ],
+ "images/convocatoria/2019-02.webp": [
+  1400,
+  1258
+ ],
+ "images/convocatoria/2019-03.webp": [
+  1400,
+  1258
+ ],
+ "images/convocatoria/2019-04.webp": [
+  1400,
+  1258
+ ],
+ "images/convocatoria/2019-05.webp": [
+  1400,
+  1258
+ ],
+ "images/convocatoria/2019-06.webp": [
+  785,
+  705
+ ],
+ "images/convocatoria/2019-07.webp": [
+  785,
+  705
+ ],
+ "images/convocatoria/2019-08.webp": [
+  1400,
+  1258
+ ],
+ "images/convocatoria/2020-01.webp": [
+  1400,
+  1258
+ ],
+ "images/convocatoria/2020-02.webp": [
+  1400,
+  1258
+ ],
+ "images/convocatoria/2020-03.webp": [
+  1400,
+  1258
+ ],
+ "images/convocatoria/2020-04.webp": [
+  1400,
+  1258
+ ],
+ "images/convocatoria/2020-05.webp": [
+  1400,
+  1258
+ ],
+ "images/convocatoria/2020-06.webp": [
+  1400,
+  1258
+ ],
+ "images/convocatoria/2020-07.webp": [
+  1400,
+  1258
+ ],
+ "images/convocatoria/2021-01.webp": [
+  1400,
+  1242
+ ],
+ "images/convocatoria/2021-02.webp": [
+  1400,
+  1242
+ ],
+ "images/convocatoria/2021-03.webp": [
+  720,
+  640
+ ],
+ "images/convocatoria/2021-04.webp": [
+  1400,
+  1242
+ ],
+ "images/convocatoria/2021-05.webp": [
+  1394,
+  1217
+ ],
+ "images/convocatoria/2021-06.webp": [
+  1400,
+  1242
+ ],
+ "images/convocatoria/2021-07.webp": [
+  1400,
+  1242
+ ],
+ "images/convocatoria/2022-01.webp": [
+  1400,
+  1242
+ ],
+ "images/convocatoria/2022-02.webp": [
+  1400,
+  1242
+ ],
+ "images/convocatoria/2022-03.webp": [
+  1400,
+  1242
+ ],
+ "images/convocatoria/2022-04.webp": [
+  1400,
+  1242
+ ],
+ "images/convocatoria/2022-05.webp": [
+  1218,
+  981
+ ],
+ "images/convocatoria/2022-06.webp": [
+  1400,
+  1242
+ ],
+ "images/convocatoria/2022-07.webp": [
+  786,
+  697
+ ],
+ "images/convocatoria/2022-08.webp": [
+  786,
+  697
+ ],
+ "images/convocatoria/2022-09.webp": [
+  1217,
+  980
+ ],
+ "images/convocatoria/2023-01.webp": [
+  1047,
+  929
+ ],
+ "images/convocatoria/2023-02.webp": [
+  1047,
+  929
+ ],
+ "images/convocatoria/2023-03.webp": [
+  1400,
+  1242
+ ],
+ "images/convocatoria/2023-04.webp": [
+  786,
+  697
+ ],
+ "images/convocatoria/2023-05.webp": [
+  786,
+  697
+ ],
+ "images/convocatoria/2023-06.webp": [
+  1047,
+  929
+ ],
+ "images/convocatoria/2023-07.webp": [
+  1047,
+  929
+ ],
+ "images/convocatoria/2024-01.webp": [
+  1400,
+  1242
+ ],
+ "images/convocatoria/2024-02.webp": [
+  1400,
+  1242
+ ],
+ "images/convocatoria/2024-03.webp": [
+  1400,
+  1242
+ ],
+ "images/convocatoria/2024-04.webp": [
+  1400,
+  1128
+ ],
+ "images/convocatoria/2024-05.webp": [
+  1400,
+  1242
+ ],
+ "images/convocatoria/2024-06.webp": [
+  1400,
+  1242
+ ],
+ "images/convocatoria/2024-07.webp": [
+  1217,
+  980
+ ],
+ "images/convocatoria/2024-08.webp": [
+  1217,
+  980
+ ],
+ "images/convocatoria/2024-09.webp": [
+  1400,
+  1197
+ ],
+ "images/convocatoria/2025-01.webp": [
+  1394,
+  1217
+ ],
+ "images/convocatoria/2025-02.webp": [
+  1394,
+  1217
+ ],
+ "images/convocatoria/2025-03.webp": [
+  1395,
+  1223
+ ],
+ "images/convocatoria/2025-04.webp": [
+  1394,
+  1217
+ ],
+ "images/convocatoria/2025-05.webp": [
+  1394,
+  1217
+ ],
+ "images/convocatoria/2025-06.webp": [
+  1394,
+  1217
+ ],
+ "images/convocatoria/2025-07.webp": [
+  1394,
+  1218
+ ],
+ "images/convocatoria/2025-08.webp": [
+  1394,
+  1217
+ ],
+ "images/convocatoria/2025-09.webp": [
+  1394,
+  1217
+ ],
+ "images/convocatoria/2025-10.webp": [
+  1394,
+  1217
+ ],
+ "images/feed/feed-1.webp": [
+  141,
+  190
+ ],
+ "images/feed/feed-2.webp": [
+  141,
+  190
+ ],
+ "images/feed/feed-3.webp": [
+  144,
+  192
+ ],
+ "images/feed/feed-4.webp": [
+  144,
+  192
+ ],
+ "images/feed/feed-5.webp": [
+  143,
+  192
+ ],
+ "images/feed/feed-6.webp": [
+  142,
+  190
+ ],
+ "images/feed/feed-7.webp": [
+  145,
+  194
+ ],
+ "images/feed/feed-8.webp": [
+  145,
+  193
+ ],
+ "images/fichas/ficha-cenizo.webp": [
+  1275,
+  2100
+ ],
+ "images/fichas/ficha-cuishe.webp": [
+  1275,
+  2100
+ ],
+ "images/fichas/ficha-espadin.webp": [
+  1275,
+  2100
+ ],
+ "images/fichas/ficha-tepeztate.webp": [
+  1275,
+  2100
+ ],
+ "images/fichas/ficha-tobala.webp": [
+  1275,
+  2100
+ ],
+ "images/fotos/foto-1.webp": [
+  960,
+  1280
+ ],
+ "images/fotos/foto-2.webp": [
+  960,
+  1280
+ ],
+ "images/fotos/foto-3.webp": [
+  1041,
+  1600
+ ],
+ "images/fotos/foto-4.webp": [
+  1160,
+  846
+ ],
+ "images/fotos/foto-5.webp": [
+  909,
+  1230
+ ],
+ "images/fotos/foto-6.webp": [
+  1511,
+  1154
+ ],
+ "images/fotos/foto-7.webp": [
+  1575,
+  1174
+ ],
+ "images/fotos/foto-8.webp": [
+  787,
+  1081
+ ],
+ "images/fotos/foto-9.webp": [
+  994,
+  605
+ ],
+ "images/logo-black.webp": [
+  215,
+  134
+ ],
+ "images/logo-white.webp": [
+  103,
+  64
+ ],
+ "images/maestros/maestro-1.webp": [
+  333,
+  273
+ ],
+ "images/maestros/maestro-2.webp": [
+  292,
+  268
+ ],
+ "images/maestros/maestro-3.webp": [
+  234,
+  274
+ ],
+ "images/proceso/proceso-076.webp": [
+  130,
+  342
+ ],
+ "images/proceso/proceso-078.webp": [
+  1400,
+  1083
+ ],
+ "images/proceso/proceso-080.webp": [
+  1400,
+  994
+ ],
+ "images/proceso/proceso-082.webp": [
+  1400,
+  892
+ ],
+ "images/proceso/proceso-084.webp": [
+  1400,
+  990
+ ],
+ "images/proceso/proceso-086.webp": [
+  1400,
+  960
+ ],
+ "images/proceso/proceso-088.webp": [
+  1400,
+  1008
+ ],
+ "images/proceso/proceso-090.webp": [
+  1400,
+  1216
+ ],
+ "images/proceso/proceso-092.webp": [
+  1400,
+  815
+ ],
+ "images/proceso/proceso-094.webp": [
+  1400,
+  938
+ ],
+ "images/proceso/proceso-096.webp": [
+  1400,
+  853
+ ],
+ "images/variedades/cenizo-botella-1.webp": [
+  140,
+  276
+ ],
+ "images/variedades/cenizo-botella-2.webp": [
+  129,
+  274
+ ],
+ "images/variedades/cenizo-ilustracion.webp": [
+  327,
+  290
+ ],
+ "images/variedades/cuishe-botella-1.webp": [
+  143,
+  282
+ ],
+ "images/variedades/cuishe-botella-2.webp": [
+  135,
+  272
+ ],
+ "images/variedades/cuishe-ilustracion.webp": [
+  1200,
+  1065
+ ],
+ "images/variedades/espadin-botella-1.webp": [
+  143,
+  287
+ ],
+ "images/variedades/espadin-botella-2.webp": [
+  150,
+  285
+ ],
+ "images/variedades/espadin-ilustracion.webp": [
+  334,
+  296
+ ],
+ "images/variedades/mexico-dkt.webp": [
+  1548,
+  1252
+ ],
+ "images/variedades/mexico-m.webp": [
+  766,
+  560
+ ],
+ "images/variedades/tepeztate-botella-1.webp": [
+  137,
+  280
+ ],
+ "images/variedades/tepeztate-botella-2.webp": [
+  140,
+  283
+ ],
+ "images/variedades/tepeztate-ilustracion.webp": [
+  331,
+  294
+ ],
+ "images/variedades/tobala-botella-1.webp": [
+  146,
+  275
+ ],
+ "images/variedades/tobala-botella-2.webp": [
+  132,
+  277
+ ],
+ "images/variedades/tobala-ilustracion.webp": [
+  330,
+  296
+ ],
+ "images/whatsapp.webp": [
+  66,
+  70
+ ]
+}

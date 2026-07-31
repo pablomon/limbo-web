@@ -1,0 +1,143 @@
+---
+/*
+  ─── COMPONENTE InstaFeed (rejilla del feed de Instagram) ──────────────────────
+
+  Estrategia (cambiada respecto a la API directa de Instagram):
+
+  El sitio es ESTÁTICO, así que en build solo pintamos 6 fotos locales de reserva
+  (public/images/feed/). Son contenido válido por sí mismas: la web se ve bien sin
+  JavaScript y no hay parpadeo de layout.
+
+  Luego, EN EL NAVEGADOR, un pequeño script pide el feed real a Behold.so (un
+  servicio que expone las últimas publicaciones de Instagram como JSON) y sustituye
+  las fotos de reserva por las de verdad. Si no hay URL configurada, o Behold falla,
+  o se agota el cupo, simplemente se quedan las fotos locales.
+
+  ¿Por qué Behold y no la API de Instagram? Nos evita gestionar tokens (que caducan)
+  y app de Meta. Su plan gratis refresca el feed 1 vez al día, así que cacheamos la
+  respuesta 24 h en el navegador (localStorage): así no gastamos una "vista" del cupo
+  gratuito en cada recarga, y quien entre varias veces el mismo día cuenta como una.
+*/
+interface Props {
+  dark?: boolean;
+}
+const { dark = false } = Astro.props;
+
+const PERFIL = 'https://www.instagram.com/limbo.mezcal/';
+
+// La URL del feed de Behold lleva prefijo PUBLIC_ a propósito: necesitamos que
+// Astro la incruste en el JS del navegador (las URLs de feed de Behold son
+// públicas por diseño, no son un secreto). Si no está, el script no hace nada.
+const feedUrl = import.meta.env.PUBLIC_BEHOLD_FEED_URL ?? '';
+
+// PLAN B (reserva): 6 fotos locales. Array.from con `{ length: 6 }` crea un array
+// de 6 huecos y la función (_, i) los rellena; i va de 0 a 5 → feed-1..feed-6.
+const reserva = Array.from({ length: 6 }, (_, i) => ({
+  src: `/images/feed/feed-${i + 1}.webp`,
+  alt: `Publicación ${i + 1} de Instagram de Limbo Mezcal`,
+}));
+---
+
+<section id="instagram" class:list={['pt-20 pb-12', dark ? 'bg-ink' : 'bg-cream']}>
+  <!-- target="_blank" abre en pestaña nueva; rel="noopener" es buena práctica de
+       seguridad al usar _blank. -->
+  <a
+    id="insta-perfil"
+    href={PERFIL}
+    target="_blank"
+    rel="noopener"
+    class:list={[
+      'mb-6 block text-center font-display text-xl font-semibold uppercase tracking-wide-caps hover:text-terracotta',
+      dark ? 'text-cream' : 'text-ink',
+    ]}
+  >
+    @limbo.mezcal
+  </a>
+
+  <!-- grid-cols-3 → 3 columnas; con 6 fotos salen 2 filas de 3. w-fit hace que la
+       rejilla mida lo justo y mx-auto la centra. El script del cliente reescribe
+       los hijos de este <div> cuando llega el feed real. -->
+  <div id="insta-grid" class="mx-auto grid w-fit grid-cols-3 gap-2 px-5">
+    {
+      reserva.map((p) => (
+        <a href={PERFIL} target="_blank" rel="noopener" class="block hover:invert">
+          {/* aspect-3/4 fuerza proporción 3:4; object-cover recorta para llenar sin
+              deformar. */}
+          <img src={p.src} alt={p.alt} class="aspect-3/4 w-28 object-cover sm:w-32" loading="lazy" />
+        </a>
+      ))
+    }
+  </div>
+</section>
+
+{/*
+  `define:vars` inyecta variables del frontmatter (que corre en build) dentro del
+  script del navegador. Sin esto, el script no podría "ver" feedUrl. Astro empaqueta
+  y sirve este <script> como módulo.
+*/}
+<script define:vars={{ feedUrl, perfil: PERFIL }}>
+  // Si no hay feed configurado, no tocamos nada: se quedan las fotos locales.
+  if (feedUrl) {
+    const CLAVE_CACHE = 'limbo-insta-cache';
+    // 24 h, no menos: el plan gratuito de Behold cuenta 1.200 "vistas" al mes y
+    // cada petición gasta una. Behold consulta Instagram UNA VEZ AL DÍA, así que
+    // un caché más corto no traería nada nuevo la mayoría de las veces: solo
+    // gastaría cupo. Con 24 h, quien vuelva varias veces el mismo día cuenta una.
+    const TTL = 24 * 60 * 60 * 1000; // 24 horas en milisegundos
+
+    // Convierte una publicación de Behold a { src, href, alt }. Behold da varios
+    // tamaños en `sizes`; usamos el mediano (la rejilla es de ~128px). Para vídeos
+    // cae al thumbnail. `?.` evita errores si algún campo no viene.
+    const aFoto = (post) => ({
+      src: post.sizes?.medium?.mediaUrl ?? post.thumbnailUrl ?? post.mediaUrl,
+      href: post.permalink ?? perfil,
+      alt: (post.prunedCaption ?? post.altText ?? 'Publicación de Instagram de Limbo Mezcal').slice(0, 120),
+    });
+
+    // Reescribe la rejilla con las fotos reales (máx. 6).
+    const pintar = (fotos) => {
+      const grid = document.getElementById('insta-grid');
+      if (!grid || !fotos.length) return;
+      grid.innerHTML = fotos
+        .slice(0, 6)
+        .map(
+          (f) =>
+            `<a href="${f.href}" target="_blank" rel="noopener" class="block hover:invert">
+               <img src="${f.src}" alt="${f.alt.replace(/"/g, '&quot;')}" class="aspect-3/4 w-28 object-cover sm:w-32" loading="lazy" />
+             </a>`
+        )
+        .join('');
+    };
+
+    // Usamos `await`, pero este <script> es INLINE (lo fuerza `define:vars`), no un
+    // módulo. Un `await` de nivel superior solo es válido en módulos: en un script
+    // clásico es un error de sintaxis y el navegador descarta el script entero. Por
+    // eso metemos toda la lógica async en una función autoinvocada — IIFE async:
+    // `(async () => { ... })()` se define y se llama en el acto, creando el contexto
+    // de función que `await` necesita.
+    (async () => {
+      // 1) ¿Tenemos caché fresca (<24 h)? La usamos y no pedimos nada (ahorra cupo).
+      try {
+        const guardado = JSON.parse(localStorage.getItem(CLAVE_CACHE) ?? 'null');
+        if (guardado && Date.now() - guardado.ts < TTL) {
+          pintar(guardado.fotos);
+        } else {
+          // 2) Caché vieja o inexistente: pedimos a Behold y guardamos.
+          const res = await fetch(feedUrl);
+          if (res.ok) {
+            const { posts = [] } = await res.json();
+            const fotos = posts.map(aFoto).filter((f) => f.src);
+            if (fotos.length) {
+              pintar(fotos);
+              localStorage.setItem(CLAVE_CACHE, JSON.stringify({ ts: Date.now(), fotos }));
+            }
+          }
+        }
+      } catch (e) {
+        // Cualquier fallo (sin red, JSON raro, localStorage bloqueado): nos quedamos
+        // con las fotos locales que ya están pintadas. No rompemos la página.
+        console.warn('InstaFeed: no se pudo cargar el feed de Behold, uso las fotos locales.', e);
+      }
+    })();
+  }
+</script>

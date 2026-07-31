@@ -1,0 +1,85 @@
+# ─── Despliegue a Hostinger ────────────────────────────────────────────────────
+# Sustituye lo que antes hacía Vercel: construir el sitio y subirlo. Aquí GitHub
+# Actions (gratis) hace el `npm run build` y sube la carpeta dist/ a Hostinger
+# por SSH (rsync). Una sola tubería sirve para producción y para staging, según
+# la rama desde la que se dispare.
+#
+#   push a main  → build → sube a la raíz de producción  (tudominio.com)
+#   push a pre   → build → sube a la carpeta del subdominio (pre.tudominio.com)
+name: Deploy to Hostinger
+
+# ── Cuándo se ejecuta ──
+on:
+  push:
+    branches: [main, pre] # cada push a estas ramas despliega su entorno
+  workflow_dispatch: {} # permite lanzarlo a mano desde la pestaña Actions
+  repository_dispatch: # lo usará el webhook de Sanity (publicar → redeploy)
+    types: [content-published]
+
+# Serializa los despliegues al mismo entorno: si llega uno mientras otro corre
+# (p. ej. un push y, justo después, el webhook de Sanity al publicar), el segundo
+# ESPERA en cola en vez de arrancar a la vez. Así nunca hay dos rsync simultáneos
+# sobre el mismo destino, ni se cancela un deploy a medias dejando dist/ a medias.
+# `cancel-in-progress: false` = encolar (no cancelar el que está en marcha).
+concurrency:
+  group: deploy-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest # máquina temporal de GitHub donde corre todo
+    steps:
+      # 1. Trae el código del repo a la máquina de Actions.
+      - uses: actions/checkout@v4
+
+      # 2. Instala Node. Lee la versión de .nvmrc (22) para no duplicar el dato.
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm # cachea node_modules entre runs → más rápido
+
+      # 3. Instala dependencias de forma reproducible (usa package-lock.json).
+      - run: npm ci
+
+      # 4. Construye el sitio estático en dist/. Las variables de Sanity se
+      #    inyectan desde los secrets (el sitio las lee en build).
+      - run: npm run build
+        env:
+          PUBLIC_SANITY_PROJECT_ID: ${{ secrets.PUBLIC_SANITY_PROJECT_ID }}
+          PUBLIC_SANITY_DATASET: ${{ secrets.PUBLIC_SANITY_DATASET }}
+          # URL del feed de Behold. Es pública por diseño (el navegador la pide en
+          # cada visita), así que va como `vars` y no como `secret`: no hay nada
+          # que proteger, pero tampoco se hardcodea en un repo público.
+          PUBLIC_BEHOLD_FEED_URL: ${{ vars.PUBLIC_BEHOLD_FEED_URL }}
+
+      # 5. Elige la carpeta destino en Hostinger según la rama:
+      #    main → producción, cualquier otra (pre) → staging.
+      - name: Elegir ruta destino
+        id: target
+        run: |
+          if [ "${{ github.ref_name }}" = "main" ]; then
+            echo "path=${{ secrets.HOSTINGER_PATH_PROD }}" >> "$GITHUB_OUTPUT"
+          else
+            echo "path=${{ secrets.HOSTINGER_PATH_PRE }}" >> "$GITHUB_OUTPUT"
+          fi
+
+      # 6. Sube dist/ por SSH con rsync.
+      #    OJO con --delete: borra en el destino lo que no esté en dist/, para
+      #    dejar la carpeta como un espejo exacto del build. Es lo correcto si la
+      #    ruta apunta EXACTAMENTE al document root del sitio; si apuntara a otro
+      #    sitio, borraría cosas. Por eso probamos primero en `pre`.
+      - name: Subir a Hostinger (rsync por SSH)
+        run: |
+          mkdir -p ~/.ssh
+          printf '%s\n' "${{ secrets.HOSTINGER_SSH_KEY }}" > ~/.ssh/id_deploy
+          chmod 600 ~/.ssh/id_deploy
+          # Antes hacíamos un `ssh-keyscan` previo para registrar la host key, pero
+          # abría una segunda conexión SSH casi simultánea que Hostinger rechazaba
+          # (su anti-fuerza-bruta), y al mandar su error a /dev/null el deploy moría
+          # sin mensaje. En su lugar, una SOLA conexión: la del propio rsync, con
+          # StrictHostKeyChecking=accept-new (confía y registra la host key en el
+          # primer contacto). Si rsync falla ahora, su error sí se verá en el log.
+          rsync -avz --delete \
+            -e "ssh -p ${{ secrets.HOSTINGER_SSH_PORT }} -i ~/.ssh/id_deploy -o StrictHostKeyChecking=accept-new" \
+            dist/ \
+            "${{ secrets.HOSTINGER_SSH_USER }}@${{ secrets.HOSTINGER_SSH_HOST }}:${{ steps.target.outputs.path }}/"

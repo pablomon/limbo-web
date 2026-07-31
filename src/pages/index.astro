@@ -1,0 +1,321 @@
+---
+// ─── PÁGINA / (home) ─────────────────────────────────────────────────────────
+// index.astro es especial: el archivo "index" de una carpeta de pages se sirve
+// en la raíz de esa carpeta. Como está en src/pages/, su URL es "/".
+//
+// Esta página enseña un patrón clave de Astro: declarar el contenido como DATOS
+// en el frontmatter y generar el HTML repetido con .map() en la plantilla. Así
+// no copiamos y pegamos la misma estructura cinco veces.
+
+import Layout from '../layouts/Layout.astro';
+import FotoSlider from '../components/FotoSlider.astro';
+import { rotacionPorPosicion } from '../lib/estilos';
+import { sanityClient, urlFor } from '../lib/sanity';
+import { LEMA } from '../data/textos.mjs';
+
+// `interface` describe la forma de cada variedad de mezcal. No genera código:
+// solo sirve para que TypeScript verifique que los objetos de abajo están bien
+// formados (que no falte `nombre`, que `botellas` tenga exactamente dos, etc.).
+interface Variedad {
+  nombre: string;
+  slug: string;
+  ilustracion: string;
+  botellas: [string, string]; // tupla: exactamente dos rutas de imagen
+  sc: number; // escala al pasar el ratón
+}
+// Rutas de respaldo de la ficha técnica: los archivos de public/images/fichas/.
+// No se escriben a mano en cada variedad, se derivan del slug. Solo se usan
+// mientras Sanity no tenga ficha para esa variedad (ver `fichas` más abajo).
+// La .webp es la que se ve en el visor; el .pdf queda como descarga.
+const fichaImgLocal = (slug: string) => `/images/fichas/ficha-${slug}.webp`;
+const fichaPdfLocal = (slug: string) => `/images/fichas/ficha-${slug}.pdf`;
+// El giro al pasar el ratón ya NO se guarda por variedad: se calcula desde su
+// posición con rotacionPorPosicion (ver src/lib/estilos), igual que convocatoria.
+
+// Los datos de las 6 tarjetas. El ORDEN de este array es el orden en pantalla.
+// Las rutas /images/... apuntan a archivos de public/images/.
+const variedades: Variedad[] = [
+  {
+    nombre: 'Tobalá',
+    slug: 'tobala',
+    sc: 1.18,
+    ilustracion: '/images/variedades/tobala-ilustracion.webp',
+    botellas: ['/images/variedades/tobala-botella-1.webp', '/images/variedades/tobala-botella-2.webp'],
+  },
+  {
+    nombre: 'Tepeztate',
+    slug: 'tepeztate',
+    sc: 1.12,
+    ilustracion: '/images/variedades/tepeztate-ilustracion.webp',
+    botellas: ['/images/variedades/tepeztate-botella-1.webp', '/images/variedades/tepeztate-botella-2.webp'],
+  },
+  {
+    nombre: 'Espadín',
+    slug: 'espadin',
+    sc: 1.22,
+    ilustracion: '/images/variedades/espadin-ilustracion.webp',
+    botellas: ['/images/variedades/espadin-botella-1.webp', '/images/variedades/espadin-botella-2.webp'],
+  },
+  {
+    nombre: 'Cuishe',
+    slug: 'cuishe',
+    sc: 1.15,
+    ilustracion: '/images/variedades/cuishe-ilustracion.webp',
+    botellas: ['/images/variedades/cuishe-botella-1.webp', '/images/variedades/cuishe-botella-2.webp'],
+  },
+  {
+    nombre: 'Cenizo',
+    slug: 'cenizo',
+    sc: 1.10,
+    ilustracion: '/images/variedades/cenizo-ilustracion.webp',
+    botellas: ['/images/variedades/cenizo-botella-1.webp', '/images/variedades/cenizo-botella-2.webp'],
+  },
+];
+
+// ── Fichas técnicas ──────────────────────────────────────────────────────────
+// Viven en los documentos `mezcal` (los mismos que dan la descripción en
+// /mezcales), en los campos fichaImagen y fichaPdf. Pedimos ambos por `clave`.
+//
+// Fíjate en `"pdf": fichaPdf.asset->url`: la flecha `->` sigue la REFERENCIA al
+// archivo subido y saca su URL ya montada. Con las imágenes no hace falta —para
+// esas usamos urlFor(), que además permite pedir el tamaño que queramos—, pero
+// los archivos no tienen builder, así que la URL se pide aquí en el GROQ. Las
+// comillas del `"pdf":` son porque le estamos poniendo un nombre al resultado.
+const docsFichas: { clave?: string; fichaImagen?: unknown; pdf?: string }[] =
+  await sanityClient.fetch(
+    `*[_type == "mezcal" && defined(clave)]{ clave, fichaImagen, "pdf": fichaPdf.asset->url }`,
+  );
+
+// Un Map indexado por clave para poder buscar la ficha de cada variedad al
+// pintar las tarjetas, sin recorrer el array una vez por mezcal.
+const fichasSanity = new Map(docsFichas.map((d) => [d.clave, d]));
+
+// Para cada variedad decidimos, campo a campo, si hay algo en Sanity o tiramos
+// del archivo local. Es campo a campo y no documento a documento a propósito:
+// si el cliente sube el PDF pero todavía no la imagen, la parte que ya tiene se
+// usa y la otra sigue con el respaldo, en vez de ignorar el documento entero.
+const fichas = new Map(
+  variedades.map((v) => {
+    const doc = fichasSanity.get(v.slug);
+    return [
+      v.slug,
+      {
+        img: doc?.fichaImagen
+          ? urlFor(doc.fichaImagen).width(1600).quality(82).auto('format').url()
+          : fichaImgLocal(v.slug),
+        pdf: doc?.pdf || fichaPdfLocal(v.slug),
+      },
+    ];
+  }),
+);
+
+// Fotos para el slider. Mismo origen que la convocatoria: el cliente las sube
+// desde el Studio (tipo "fotoHome": imagen + alt + orden). Las pedimos en BUILD,
+// ordenadas por `orden`, y construimos las URLs con urlFor(...) (ver el porqué
+// detallado en convocatoria.astro). Si Sanity todavía no tiene ninguna, caemos a
+// las 9 fotos locales para no dejar el carrusel vacío.
+const docsFotos: { alt?: string; imagen: unknown }[] = await sanityClient.fetch(
+  `*[_type == "fotoHome" && defined(imagen)] | order(orden asc, _createdAt asc){ alt, imagen }`,
+);
+
+// El lema de la banda verde también vive en Sanity (tipo "home", singleton).
+// Si el documento no existe o está vacío, usamos el texto de respaldo de
+// src/data/textos.mjs (compartido con el script de migración).
+const docHome = await sanityClient.fetch<{ lema?: string }>(`*[_type == "home"][0]{ lema }`);
+const lema = docHome?.lema?.trim() || LEMA;
+
+const fotos = docsFotos.length
+  ? docsFotos.map((d, i) => ({
+      src: urlFor(d.imagen).width(1000).quality(80).auto('format').url(),
+      alt: d.alt || `Fotografía ${i + 1} del campo y el proceso de Limbo Mezcal`,
+    }))
+  : // Fallback local: las 9 imágenes de public/images/fotos/foto-N.webp.
+    Array.from({ length: 9 }, (_, i) => ({
+      src: `/images/fotos/foto-${i + 1}.webp`,
+      alt: `Fotografía ${i + 1} del campo y el proceso de Limbo Mezcal`,
+    }));
+---
+
+<Layout title="Limbo Mezcal — mezcal artesanal y ancestral">
+  <!-- Claim: banda verde con la frase de marca. bg-sage usa el token de color
+       definido en global.css. py-16 = padding vertical; text-justify justifica.
+       En móvil el tamaño baja a text-xl para que quepan más palabras por línea:
+       justificar con pocas palabras estira los espacios y abre huecos enormes. -->
+  <section id="lema" class="bg-sage">
+    <p
+      class="mx-auto max-w-3xl px-6 pt-[6.4rem] pb-16 text-justify text-xl/relaxed sm:text-3xl/relaxed"
+    >
+      {lema}
+    </p>
+  </section>
+
+  <!-- Variedades -->
+  <section id="variedades" class="mx-auto max-w-4xl py-16 sm:px-6">
+    <h1 class="sr-only">Nuestros mezcales</h1>
+    <!--
+      Mosaico de ancho intrínseco (w-fit): las columnas miden lo que su tarjeta
+      y el hueco central es fijo (gap-x), así la separación no cambia con el
+      ancho de pantalla. Espadín abarca las dos columnas y cae centrado en el
+      hueco; el solape vertical lo da el margen negativo.
+
+      En MÓVIL (sin prefijo): 2 columnas con gap pequeño.
+      En ESCRITORIO (md:): w-fit + gap-x grande + sin gap vertical → el mosaico.
+    -->
+    <div id="var-grid" class="grid grid-cols-2 gap-x-2 gap-y-6 md:mx-auto md:w-fit md:gap-x-60 md:gap-y-0">
+      {
+        // Recorremos las variedades. El segundo parámetro `i` es el índice
+        // (0,1,2,3,4): lo usamos para dar clases distintas a algunas tarjetas.
+        variedades.map((v, i) => (
+          <article
+            id={`var-${v.slug}`}
+            class:list={[
+              'flex flex-col items-center',
+              // i === 2 es Espadín: ocupa las dos columnas y se centra.
+              i === 2 && 'col-span-2 mx-auto',
+              // De la fila central en adelante, margen superior negativo para
+              // que las filas se solapen verticalmente (solo en escritorio).
+              i >= 2 && 'md:-mt-40',
+              // En móvil, cada tarjeta de una pareja se arrima al centro:
+              // las de la izquierda (0,3) alinean a la derecha y viceversa.
+              (i === 0 || i === 3) && 'max-md:items-end',
+              (i === 1 || i === 4) && 'max-md:items-start',
+            ]}
+          >
+            {/*
+              Antes esto era un <a href="/mezcales">. Ahora abre la ficha técnica
+              en el visor, así que deja de ser un enlace (no lleva a otra URL) y
+              pasa a ser un <button>: es lo correcto semánticamente para algo que
+              solo dispara una acción en la propia página, y el teclado lo activa
+              con Enter y con Espacio. type="button" evita que, si algún día cae
+              dentro de un formulario, lo envíe.
+              Los datos que necesita el visor viajan en atributos data-*: el
+              navegador los deja tal cual en el HTML y el script los lee luego con
+              btn.dataset.ficha / .fichaPdf (data-ficha-pdf → fichaPdf, camelCase).
+            */}
+            <button
+              type="button"
+              id={`var-${v.slug}-link`}
+              data-ficha={fichas.get(v.slug)!.img}
+              data-ficha-pdf={fichas.get(v.slug)!.pdf}
+              data-nombre={v.nombre}
+              aria-label={`Ver la ficha técnica del mezcal ${v.nombre}`}
+              class="group block cursor-pointer"
+            >
+              {/*
+                Nota: dentro de este .map() estamos en JSX. Los comentarios van
+                con llave-asterisco (como este), NO con comentarios HTML, que
+                aquí se colarían al HTML como comentarios sueltos.
+
+                Ilustración arriba y botellas debajo solapando su borde inferior.
+                Caja de alto fijo con la imagen anclada abajo (items-end): así
+                todas las ilustraciones de una fila quedan enrasadas por su borde
+                inferior aunque tengan proporciones distintas.
+                Tamaños en vw (ancho de viewport) en móvil → escalan con la
+                pantalla y aprovechan todo el ancho; a partir de sm: pasan a rem.
+              */}
+              <div id={`var-${v.slug}-ilust-wrap`} class="mx-auto flex h-[40vw] w-[46vw] items-end justify-center sm:h-48 sm:w-52">
+                <img
+                  id={`var-${v.slug}-ilust`}
+                  src={v.ilustracion}
+                  alt={`Ilustración de la etiqueta del mezcal ${v.nombre}`}
+                  {/* El giro (--rot) se calcula desde la posición `i` con el helper
+                      compartido; la escala (--sc) es propia de cada variedad. Las
+                      pasamos como variables CSS y la clase hover las usa;
+                      transition-none → el cambio es instantáneo. */}
+                  style={`--rot:${rotacionPorPosicion(i)}deg;--sc:${v.sc}`}
+                  class="max-h-full w-auto max-w-full transition-none hover:rotate-[var(--rot)] hover:scale-[var(--sc)]"
+                  {/* loading="lazy" en las imágenes de más abajo (i>1): el
+                      navegador las descarga solo cuando se acercan a la vista,
+                      acelerando la carga inicial. Las dos primeras se cargan ya. */}
+                  loading={i > 1 ? 'lazy' : undefined}
+                />
+              </div>
+              <!-- -mt-[11vw] (margen negativo) sube las botellas para que se
+                   monten sobre el borde inferior de la ilustración. -->
+              <div id={`var-${v.slug}-botellas`} class="relative -mt-[11vw] flex items-end justify-center gap-2 sm:-mt-16">
+                <img
+                  src={v.botellas[0]}
+                  alt={`Botella de Limbo Mezcal ${v.nombre}, 1 litro`}
+                  class="h-[42vw] w-auto sm:h-52"
+                  loading={i > 1 ? 'lazy' : undefined}
+                />
+                <img
+                  src={v.botellas[1]}
+                  alt={`Botella de Limbo Mezcal ${v.nombre}`}
+                  class="h-[38vw] w-auto sm:h-48"
+                  loading={i > 1 ? 'lazy' : undefined}
+                />
+              </div>
+              <h2 id={`var-${v.slug}-nombre`} class="mt-5 text-center font-display text-sm font-semibold uppercase tracking-wide-caps group-hover:text-terracotta">
+                {v.nombre}
+              </h2>
+            </button>
+          </article>
+        ))
+      }
+    </div>
+  </section>
+
+  <!-- Visor de la ficha técnica. Mismo patrón de <dialog> que el FotoSlider y la
+       convocatoria: elemento nativo del navegador que ya trae el fondo oscuro
+       (::backdrop, animado en global.css), el cierre con Escape y el foco
+       atrapado dentro. Se abre desde el script con .showModal(). -->
+  <dialog id="visor-ficha" class="m-auto max-h-none max-w-none bg-transparent">
+    <button
+      type="button"
+      id="visor-ficha-cerrar"
+      class="fixed top-4 right-5 z-10 p-2 font-display text-4xl/none text-cream hover:opacity-70"
+      aria-label="Cerrar"
+    >
+      &times;
+    </button>
+    <!-- La ficha es una hoja vertical (proporción ~1:1,65), así que aquí el
+         límite manda por ALTO (h-[88vh]) y el ancho se calcula solo (w-auto);
+         al revés se saldría por abajo en pantallas apaisadas. max-w-[92vw] la
+         rescata en móvil, donde el alto sobra y lo que falta es ancho. -->
+    <img id="visor-ficha-img" src="" alt="" class="h-[88vh] w-auto max-w-[92vw] object-contain" />
+    <!-- El PDF sigue disponible para descargar: es el original vectorial, se
+         imprime y se lee mejor que la imagen del visor. -->
+    <a
+      id="visor-ficha-pdf"
+      href=""
+      target="_blank"
+      rel="noopener"
+      class="mt-3 block text-center font-display text-xs uppercase tracking-wide-caps text-cream hover:text-terracotta"
+    >
+      Descargar ficha en PDF
+    </a>
+  </dialog>
+
+  <!-- Slider de fotos. Le pasamos el array `fotos` como prop; toda la lógica del
+       carrusel vive dentro del componente (ver FotoSlider.astro). -->
+  <FotoSlider fotos={fotos} />
+</Layout>
+
+<!-- ── SCRIPT DE CLIENTE ───────────────────────────────────────────────────────
+     Todo lo que va dentro de <script> corre en el NAVEGADOR, no en el build. -->
+<script>
+  const visor = document.getElementById('visor-ficha') as HTMLDialogElement;
+  const visorImg = document.getElementById('visor-ficha-img') as HTMLImageElement;
+  const visorPdf = document.getElementById('visor-ficha-pdf') as HTMLAnchorElement;
+
+  // A cada tarjeta de variedad le colgamos un clic que vuelca SUS datos en el
+  // visor y lo abre. Como las rutas viajan en data-*, este script no sabe nada
+  // de mezcales concretos: añadir una variedad al array del frontmatter basta.
+  document.querySelectorAll<HTMLButtonElement>('[data-ficha]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      visorImg.src = btn.dataset.ficha!;
+      visorImg.alt = `Ficha técnica del mezcal ${btn.dataset.nombre}`;
+      visorPdf.href = btn.dataset.fichaPdf!;
+      visor.showModal();
+    });
+  });
+
+  document.getElementById('visor-ficha-cerrar')!.addEventListener('click', () => visor.close());
+  // Clic en el fondo (e.target === visor: el propio <dialog>, no su contenido) o
+  // sobre la propia ficha también cierra. El enlace del PDF queda fuera de esa
+  // comprobación, así que descargar no cierra el visor.
+  visor.addEventListener('click', (e) => {
+    if (e.target === visor || e.target === visorImg) visor.close();
+  });
+</script>

@@ -1,0 +1,151 @@
+---
+// ─── COMPONENTE Header (cabecera: navegación + logo + menú móvil) ─────────────
+// Muestra el logo centrado con enlaces a los lados en escritorio, y una
+// hamburguesa que despliega el menú en móvil. Incluye un <script> de cliente
+// (al final) para abrir/cerrar ese menú.
+
+interface Props {
+  dark?: boolean;
+}
+const { dark = false } = Astro.props;
+
+// Página actual, para resaltar su enlace (igual que en el Footer).
+const path = Astro.url.pathname.replace(/\/$/, '') || '/';
+
+// Los enlaces se reparten en dos grupos porque el logo va EN MEDIO de ellos en
+// escritorio: 'left' a la izquierda del logo, 'right' a la derecha.
+const left = [
+  { href: '/nosotros', label: 'Nosotros' },
+  // dosLineas: bandera propia para partir esta etiqueta en dos renglones,
+  // como pide el diseño. La usamos abajo en la plantilla.
+  { href: '/mezcales', label: 'Nuestros mezcales', dosLineas: true },
+  { href: '/proceso', label: 'Proceso' },
+];
+const right = [
+  { href: '/convocatoria', label: 'Convocatoria' },
+  { href: '/compra', label: 'Compra aquí' },
+];
+// El menú móvil sí muestra todos juntos: `[...left, ...right]` fusiona los dos
+// arrays en uno (el `...` "esparce" los elementos de cada array).
+const links = [...left, ...right];
+
+const linkClass = (href: string) =>
+  [
+    // Tamaño medio (16px) en tablet para que los 6 enlaces quepan holgados en
+    // la franja md (~768px, donde el nav horizontal es más apretado) y 18px ya
+    // en escritorio (lg+). El menú móvil usa 16px igualmente (text-base).
+    'font-display font-semibold uppercase tracking-nav text-base lg:text-[18px] leading-tight hover:scale-110 hover:text-terracotta',
+    path === href ? 'text-terracotta' : dark ? 'text-cream' : 'text-ink',
+  ].join(' ');
+
+const logo = dark ? '/images/logo-white.webp' : '/images/logo-black.webp';
+---
+
+<!-- sticky top-0: la cabecera se queda pegada arriba al hacer scroll.
+     z-50: la mantiene por encima del contenido que pasa por debajo. -->
+<header id="header" class:list={['sticky top-0 z-50', dark ? 'bg-ink' : 'bg-cream']}>
+  <!-- En móvil es un flex (logo + hamburguesa, separados con justify-between).
+       Desde 768px pasa a una REJILLA de 3 columnas `1fr auto 1fr`: las dos
+       columnas laterales miden EXACTAMENTE lo mismo, así que la del medio (el
+       logo) queda centrada en la página pase lo que pase con el contenido de los
+       lados. `md:gap-0` porque las separaciones al logo las damos con padding
+       dentro de cada nav (ver abajo), no con el hueco de la rejilla. -->
+  <div id="header-inner" class="mx-auto flex max-w-[1180px] items-center justify-between px-5 pt-8 pb-2 landscape-phone:pt-6 landscape-phone:pb-2 md:pt-[4.25rem] md:pb-[1.375rem] md:grid md:grid-cols-[1fr_auto_1fr] md:gap-0">
+    <!-- Nav izquierda. `hidden md:flex` = oculto en móvil, visible (flex) desde
+         768px. Así, en móvil solo se ve el logo + la hamburguesa.
+         `justify-end` pega los enlaces al borde derecho (junto al logo).
+         `pr-*` mete un hueco entre "Proceso" y el logo: lo dejamos MÁS PEQUEÑO
+         que el hueco de la derecha (`pl-*` del otro nav) a propósito. El grupo
+         de la izquierda tiene 3 enlaces (más ancho) y el de la derecha 2; al
+         arrimar el de 3 al logo, ambos lados llegan igual de lejos hacia fuera y
+         todo queda repartido por igual, como en el diseño. El logo NO se mueve
+         porque va en su columna central de la rejilla. -->
+    <nav id="header-nav-izq" class="hidden md:flex md:items-start md:justify-end md:self-start md:gap-2 md:pr-1 landscape-phone:gap-5 landscape-phone:pr-2.5 lg:gap-7 lg:pr-[14px]" aria-label="Principal">
+      {
+        left.map((l) => (
+          // Si el enlace lleva `dosLineas`, le añadimos text-center y partimos
+          // su texto: .split(' ') trocea "Nuestros mezcales" en ['Nuestros',
+          // 'mezcales'] y cada palabra va en un <span class="block"> (block =
+          // cada span en su propia línea).
+          <a href={l.href} class:list={[linkClass(l.href), l.dosLineas && 'text-center']}>
+            {l.dosLineas ? l.label.split(' ').map((palabra) => <span class="block">{palabra}</span>) : l.label}
+          </a>
+        ))
+      }
+    </nav>
+
+    <!-- Logo central. shrink-0 evita que se encoja si falta espacio. -->
+    <a id="header-logo" href="/" class="block shrink-0 self-start -translate-y-1/4" aria-label="Limbo Mezcal — inicio">
+      <!-- hover:scale-110 sin clase `transition` = zoom instantáneo (salta, no
+           se anima), igual que el resto de elementos del header. -->
+      <img id="header-logo-img" src={logo} alt="Limbo Mezcal" class="h-12 w-auto hover:scale-110 landscape-phone:h-12 md:h-[5rem] lg:h-24" />
+    </a>
+
+    <!-- Nav derecha, también oculta en móvil. `justify-start` pega los enlaces
+         al borde izquierdo (junto al logo) y `pl-*` da el hueco al logo: MÁS
+         grande que el `pr-*` de la izquierda (ver explicación arriba). -->
+    <nav id="header-nav-der" class="hidden md:flex md:items-start md:justify-start md:self-start md:gap-2 md:pl-2 landscape-phone:gap-5 landscape-phone:pl-[26px] lg:gap-7 lg:pl-[34px]" aria-label="Secundaria">
+      {right.map((l) => <a href={l.href} class={linkClass(l.href)}>{l.label}</a>)}
+    </nav>
+
+    <!-- Botón hamburguesa: al revés que las navs, `md:hidden` = visible en móvil
+         y oculto desde 768px. Las tres rayas son tres <span>.
+         aria-expanded y aria-controls comunican a los lectores de pantalla si el
+         menú está abierto y qué elemento controla. El <script> los actualiza. -->
+    <button
+      id="menu-toggle"
+      type="button"
+      class:list={['group flex h-10 w-10 flex-col items-center justify-center gap-1.5 self-start -translate-y-1/4 md:hidden', dark ? 'text-cream' : 'text-ink']}
+      aria-expanded="false"
+      aria-controls="mobile-menu"
+      aria-label="Abrir menú"
+    >
+      {/* Las 3 rayas se convierten en una cruz cuando el menu esta abierto. El
+          estado lo marca aria-expanded del boton (lo cambia el script); como el
+          boton es `group`, las rayas reaccionan con `group-aria-expanded`. La raya
+          de arriba baja (translate-y-2 = 8px, la distancia al centro) y gira 45deg;
+          la de abajo sube y gira -45deg; la del medio se desvanece. */}
+      <span class="block h-0.5 w-6 bg-current group-aria-expanded:translate-y-2 group-aria-expanded:rotate-45"></span>
+      <span class="block h-0.5 w-6 bg-current group-aria-expanded:opacity-0"></span>
+      <span class="block h-0.5 w-6 bg-current group-aria-expanded:-translate-y-2 group-aria-expanded:-rotate-45"></span>
+    </button>
+  </div>
+
+  <!-- Panel del menú móvil. Empieza `hidden`; el script le quita esa clase al
+       pulsar la hamburguesa. `md:!hidden` lo fuerza a estar oculto en escritorio
+       (el `!` = !important, gana aunque el script lo intente mostrar). -->
+  <nav
+    id="mobile-menu"
+    class:list={[
+      'absolute inset-x-0 top-full hidden flex-col items-center gap-5 border-t py-8 shadow-lg md:!hidden',
+      dark ? 'border-cream/20 bg-ink' : 'border-ink/10 bg-cream',
+    ]}
+    aria-label="Menú móvil"
+  >
+    {links.map((l) => <a href={l.href} class={linkClass(l.href) + ' text-base'}>{l.label}</a>)}
+  </nav>
+</header>
+
+<!-- ── SCRIPT DE CLIENTE ───────────────────────────────────────────────────────
+     OJO: esto NO corre en build. Astro lo empaqueta y lo manda al navegador,
+     donde se ejecuta cuando el usuario carga la página. Por eso aquí SÍ existen
+     `document`, eventos, clics… (cosas del navegador que en el frontmatter no
+     existirían). Maneja abrir/cerrar el menú móvil. -->
+<script>
+  const toggle = document.getElementById('menu-toggle');
+  const menu = document.getElementById('mobile-menu');
+
+  // El `?.` ("optional chaining") evita un error si el elemento no existiera:
+  // solo añade el listener si `toggle` no es null.
+  toggle?.addEventListener('click', () => {
+    // .classList.toggle('hidden') quita la clase si está y la pone si no está,
+    // y DEVUELVE si la clase quedó puesta (true) o no (false). Si devuelve false,
+    // significa que ya no está oculto → el menú quedó ABIERTO.
+    const open = menu?.classList.toggle('hidden') === false;
+    // Sincronizamos el atributo de accesibilidad con el estado real.
+    toggle.setAttribute('aria-expanded', String(open));
+    // Añadimos/quitamos `flex` para que, cuando esté visible, se muestre en
+    // columna (la clase flex-col del nav ya está puesta).
+    menu?.classList.toggle('flex', open);
+  });
+</script>
